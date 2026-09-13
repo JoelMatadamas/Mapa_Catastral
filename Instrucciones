@@ -1,0 +1,81 @@
+Para crear la base de datos debe ser en PostgreSQL se debe reinstalar PostgreSQL
+una vez que se reinstale, en stack Builder seleccionar la opción de PostGIS
+ya que se tenga instalado PostGIS entonces ahroa se hace lo siguiente
+
+# Entra a PostgreSQL
+psql -U postgres
+
+# Conéctate a tu BD del proyecto
+\c nase_de_datos
+
+# Habilita PostGIS
+CREATE EXTENSION IF NOT EXISTS postgis;
+
+# Verifica que funciona
+SELECT PostGIS_version();
+
+# Sal de psql
+\q
+
+
+ya configurado ahroa se puede hacer el php artisan migrate
+
+
+
+lo que instale para que funcione el mapa:
+
+composer require clickbar/laravel-magellan
+
+# Sanctum (API tokens, si usarás API separada)
+composer require laravel/sanctum
+php artisan vendor:publish --provider="Laravel\Sanctum\SanctumServiceProvider"
+
+
+# Leaflet (mapa base)
+npm install leaflet
+
+# Leaflet Draw (dibujar polígonos en admin)
+npm install leaflet-draw
+
+# Tipos de Leaflet (para autocompletado)
+npm install --save-dev @types/leaflet
+
+
+
+Por si no lees Neon
+el usuario es test@example.com y su contra es password
+
+
+Paginas para obtener el mapa
+Overpass Turbo
+- https://geojson.io/
+- https://kepler.gl/demo
+
+codigo en overpass Turbo
+[out:json][timeout:60];
+
+// 1. Definir el área geográfica del municipio usando su ID de relación OSM (5999611)
+area(3605999611)->.searchArea;
+
+(
+  // A. Frontera administrativa del municipio
+  relation(5999611);
+
+  // B. Infraestructura Vial (carreteras, calles, caminos, senderos)
+  way["highway"](area.searchArea);
+
+  // C. Infraestructura Urbana (edificaciones y construcciones)
+  way["building"](area.searchArea);
+  relation["building"](area.searchArea);
+
+  // D. Hidrología (ríos, arroyos, canales, embalses)
+  way["waterway"](area.searchArea);
+  way["natural"="water"](area.searchArea);
+
+  // E. Recursos Naturales y Uso del Suelo (bosques, vegetación, tierras agrícolas)
+  way["natural"](area.searchArea);
+  way["landuse"](area.searchArea);
+);
+
+// Exportar la geometría y los atributos de cada elemento
+out body geom;
