@@ -34,6 +34,12 @@
         <link rel="icon" href="/favicon.svg" type="image/svg+xml">
         <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 
+        {{-- Leaflet Draw CSS ← AGREGA AQUÍ --}}
+        <link
+            rel="stylesheet"
+            href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css"
+        />
+
         @fonts
 
         @vite(['resources/css/app.css', 'resources/js/app.ts', "resources/js/pages/{$page['component']}.vue"])
@@ -43,5 +49,7 @@
     </head>
     <body class="font-sans antialiased">
         <x-inertia::app />
+
+        
     </body>
 </html>

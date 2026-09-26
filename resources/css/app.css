@@ -162,6 +162,32 @@
     --sidebar: hsl(240 5.9% 10%);
 }
 
+/* Vértices más pequeños al dibujar */
+/* Vértices más grandes al dibujar */
+.leaflet-div-icon.leaflet-editing-icon {
+    width: 12px !important;
+    height: 12px !important;
+    margin-left: -6px !important;
+    margin-top: -6px !important;
+    border-radius: 50% !important;
+    background: #ffffff !important;
+    border: 3px solid #b45309 !important;
+    box-shadow: 0 0 4px rgba(0,0,0,0.4) !important;
+}
+
+/* Punto inicial (para cerrar el polígono) */
+.leaflet-marker-icon.leaflet-div-icon {
+    border-radius: 50% !important;
+}
+/* Tooltip de distancia */
+.leaflet-draw-tooltip {
+    background: rgba(0, 0, 0, 0.75);
+    color: #fff;
+    border-radius: 4px;
+    font-size: 12px;
+    padding: 4px 8px;
+}
+
 @layer base {
     * {
         @apply border-border outline-ring/50;
