@@ -7,10 +7,12 @@ import markerIcon from 'leaflet/dist/images/marker-icon.png'
 import markerIcon2x from 'leaflet/dist/images/marker-icon-2x.png'
 import markerShadow from 'leaflet/dist/images/marker-shadow.png'
 
+// ─── PROPS ─────────────────────────────────────────────
 const props = defineProps<{
     esAdmin: boolean
 }>()
 
+// ─── FIX ICONOS LEAFLET ────────────────────────────────
 delete (L.Icon.Default.prototype as any)._getIconUrl
 L.Icon.Default.mergeOptions({
     iconUrl: markerIcon,
@@ -18,25 +20,12 @@ L.Icon.Default.mergeOptions({
     shadowUrl: markerShadow,
 })
 
+// ─── VARIABLES GLOBALES ────────────────────────────────
 let mapa: L.Map | null = null
+let limiteMunicipio: L.LatLng[] | null = null
 
-const cargarScript = (src: string): Promise<void> => {
-    return new Promise((resolve, reject) => {
-        // Si ya está cargado, no lo carga de nuevo
-        if (document.querySelector(`script[src="${src}"]`)) {
-            resolve()
-            return
-        }
-
-        const script = document.createElement('script')
-        script.src = src
-        script.onload = () => resolve()
-        script.onerror = () => reject(new Error(`Error cargando: ${src}`))
-        document.head.appendChild(script)
-    })
-}
-
-const estilos = {
+// ─── ESTILOS GEOJSON ───────────────────────────────────
+const estilos: Record<string, any> = {
     limite: {
         color: '#1d4ed8',
         weight: 3,
@@ -73,26 +62,18 @@ const estilos = {
         weight: 1,
         opacity: 0.5,
     },
-    terreno: {
-        color: '#b45309',
-        weight: 2,
-        opacity: 1,
-        fillColor: '#fbbf24',
-        fillOpacity: 0.4,
-    },
 }
 
-
-// ─── PALETA DE TERRENOS ← AQUÍ VA ─────────────────────
+// ─── PALETA DE TERRENOS ────────────────────────────────
 const paletaTerrenos = [
-    { color: '#b45309', fill: '#fbbf24' }, // Naranja
-    { color: '#065f46', fill: '#34d399' }, // Verde
-    { color: '#1e40af', fill: '#60a5fa' }, // Azul
-    { color: '#7c3aed', fill: '#a78bfa' }, // Morado
-    { color: '#9f1239', fill: '#fb7185' }, // Rojo
-    { color: '#0e7490', fill: '#22d3ee' }, // Cian
-    { color: '#92400e', fill: '#fcd34d' }, // Amarillo
-    { color: '#3730a3', fill: '#818cf8' }, // Índigo
+    { color: '#b45309', fill: '#fbbf24' },
+    { color: '#065f46', fill: '#34d399' },
+    { color: '#1e40af', fill: '#60a5fa' },
+    { color: '#7c3aed', fill: '#a78bfa' },
+    { color: '#9f1239', fill: '#fb7185' },
+    { color: '#0e7490', fill: '#22d3ee' },
+    { color: '#92400e', fill: '#fcd34d' },
+    { color: '#3730a3', fill: '#818cf8' },
 ]
 
 let contadorTerrenos = 0
@@ -109,7 +90,7 @@ const getEstiloTerreno = () => {
     }
 }
 
-// ─── HELPER PUNTO EN POLÍGONO ← AQUÍ TAMBIÉN VA ───────
+// ─── HELPER: PUNTO DENTRO DE POLÍGONO ─────────────────
 const isPointInPolygon = (punto: L.LatLng, poligono: L.LatLng[]): boolean => {
     let dentro = false
     const x = punto.lat
@@ -124,6 +105,7 @@ const isPointInPolygon = (punto: L.LatLng, poligono: L.LatLng[]): boolean => {
     return dentro
 }
 
+// ─── ESTILO SEGÚN TIPO DE FEATURE ─────────────────────
 const getEstilo = (feature: any) => {
     const p = feature.properties
     if (p?.boundary === 'administrative') return estilos.limite
@@ -134,37 +116,65 @@ const getEstilo = (feature: any) => {
     return estilos.default
 }
 
-
+// ─── POPUP SEGÚN TIPO DE FEATURE ──────────────────────
 const getPopup = (feature: any): string | null => {
     const p = feature.properties
     if (!p) return null
+
     if (p.boundary === 'administrative') {
-        return `<div class="text-sm">
-            <p class="font-bold text-base">${p.name ?? 'Municipio'}</p>
-            <p><b>ID INEGI:</b> ${p['INEGI:MUNID'] ?? 'N/A'}</p>
-        </div>`
+        return `
+            <div style="font-size:13px">
+                <p style="font-weight:bold;font-size:14px;margin-bottom:4px">
+                    ${p.name ?? 'Municipio'}
+                </p>
+                <p><b>ID INEGI:</b> ${p['INEGI:MUNID'] ?? 'N/A'}</p>
+                <p><b>Fuente:</b> ${p.source ?? 'N/A'}</p>
+            </div>
+        `
     }
     if (p.highway) {
-        return `<div class="text-sm">
-            <p class="font-bold">${p.name ?? 'Calle sin nombre'}</p>
-            <p><b>Tipo:</b> ${p.highway}</p>
-        </div>`
+        return `
+            <div style="font-size:13px">
+                <p style="font-weight:bold">${p.name ?? 'Calle sin nombre'}</p>
+                <p><b>Tipo:</b> ${p.highway}</p>
+            </div>
+        `
     }
     if (p.building) {
-        return `<div class="text-sm">
-            <p class="font-bold">${p.name ?? 'Edificio'}</p>
-            ${p.shop ? `<p><b>Tipo:</b> ${p.shop}</p>` : ''}
-        </div>`
+        return `
+            <div style="font-size:13px">
+                <p style="font-weight:bold">${p.name ?? 'Edificio'}</p>
+                ${p.shop ? `<p><b>Tipo:</b> ${p.shop}</p>` : ''}
+            </div>
+        `
     }
     if (p.waterway) {
-        return `<div class="text-sm">
-            <p class="font-bold">${p.name ?? 'Cuerpo de agua'}</p>
-            <p><b>Tipo:</b> ${p.waterway}</p>
-        </div>`
+        return `
+            <div style="font-size:13px">
+                <p style="font-weight:bold">${p.name ?? 'Cuerpo de agua'}</p>
+                <p><b>Tipo:</b> ${p.waterway}</p>
+            </div>
+        `
     }
     return null
 }
 
+// ─── CARGA SCRIPT DINÁMICO ─────────────────────────────
+const cargarScript = (src: string): Promise<void> => {
+    return new Promise((resolve, reject) => {
+        if (document.querySelector(`script[src="${src}"]`)) {
+            resolve()
+            return
+        }
+        const script = document.createElement('script')
+        script.src = src
+        script.onload = () => resolve()
+        script.onerror = () => reject(new Error(`Error cargando: ${src}`))
+        document.head.appendChild(script)
+    })
+}
+
+// ─── MODO ADMIN ────────────────────────────────────────
 const iniciarModoAdmin = () => {
     if (!mapa) return
 
@@ -173,7 +183,7 @@ const iniciarModoAdmin = () => {
         return
     }
 
-    // Configuración COMPLETA del idioma (todos los campos requeridos)
+    // Idioma español completo
     ;(L as any).drawLocal = {
         draw: {
             toolbar: {
@@ -213,7 +223,7 @@ const iniciarModoAdmin = () => {
                     tooltip: {
                         start: 'Click para comenzar a dibujar una línea.',
                         cont: 'Click para continuar dibujando.',
-                        end: 'Click en el último punto para finalizar la línea.',
+                        end: 'Click en el último punto para finalizar.',
                     },
                 },
                 rectangle: {
@@ -241,7 +251,7 @@ const iniciarModoAdmin = () => {
             handlers: {
                 edit: {
                     tooltip: {
-                        text: 'Arrastra los puntos o marcadores para editar.',
+                        text: 'Arrastra los puntos para editar.',
                         subtext: 'Click en Cancelar para deshacer los cambios.',
                     },
                 },
@@ -266,7 +276,13 @@ const iniciarModoAdmin = () => {
                 showLength: true,
                 metric: true,
                 feet: false,
-                shapeOptions: estilos.terreno,
+                shapeOptions: {
+                    color: '#b45309',
+                    weight: 2,
+                    opacity: 1,
+                    fillColor: '#fbbf24',
+                    fillOpacity: 0.45,
+                },
             },
             polyline: false,
             rectangle: false,
@@ -282,69 +298,76 @@ const iniciarModoAdmin = () => {
 
     mapa.addControl(drawControl)
 
+    // ─── EVENTO: TERRENO CREADO ────────────────────────
     mapa.on((L as any).Draw.Event.CREATED, (e: any) => {
-    const layer = e.layer
-    const nuevosLatlngs = layer.getLatLngs()[0]
+        const layer = e.layer
+        const nuevosLatlngs: L.LatLng[] = layer.getLatLngs()[0]
 
-    // Verifica si intersecta con algún terreno existente
-    let intersecta = false
-    terrenosLayer.eachLayer((terrenoExistente: any) => {
-        if (intersecta) return
-
-        const latlngsExistente = terrenoExistente.getLatLngs()[0]
-
-        // Verifica si algún punto del nuevo polígono está dentro del existente
-        nuevosLatlngs.forEach((punto: L.LatLng) => {
-            if (isPointInPolygon(punto, latlngsExistente)) {
-                intersecta = true
+        // Validación 1: Dentro del límite del municipio
+        if (limiteMunicipio) {
+            const fueraDeLimite = nuevosLatlngs.some(
+                punto => !isPointInPolygon(punto, limiteMunicipio!)
+            )
+            if (fueraDeLimite) {
+                L.popup()
+                    .setLatLng(layer.getBounds().getCenter())
+                    .setContent(`
+                        <div style="color:#dc2626;font-weight:bold;text-align:center;padding:4px">
+                            ⚠️ El terreno está fuera de<br>los límites del municipio
+                        </div>
+                    `)
+                    .openOn(mapa!)
+                setTimeout(() => mapa!.closePopup(), 3000)
+                return
             }
+        }
+
+        // Validación 2: Sin superposición con terrenos existentes
+        let intersecta = false
+        terrenosLayer.eachLayer((terrenoExistente: any) => {
+            if (intersecta) return
+            const latlngsExistente: L.LatLng[] = terrenoExistente.getLatLngs()[0]
+            nuevosLatlngs.forEach((punto: L.LatLng) => {
+                if (isPointInPolygon(punto, latlngsExistente)) intersecta = true
+            })
+            latlngsExistente.forEach((punto: L.LatLng) => {
+                if (isPointInPolygon(punto, nuevosLatlngs)) intersecta = true
+            })
         })
 
-        // Verifica al revés (existente dentro del nuevo)
-        latlngsExistente.forEach((punto: L.LatLng) => {
-            if (isPointInPolygon(punto, nuevosLatlngs)) {
-                intersecta = true
-            }
-        })
+        if (intersecta) {
+            L.popup()
+                .setLatLng(layer.getBounds().getCenter())
+                .setContent(`
+                    <div style="color:#dc2626;font-weight:bold;text-align:center;padding:4px">
+                        ⚠️ El terreno se superpone<br>con uno ya existente
+                    </div>
+                `)
+                .openOn(mapa!)
+            setTimeout(() => mapa!.closePopup(), 3000)
+            return
+        }
+
+        // ── Todo válido: agrega el terreno ──
+        const estiloUnico = getEstiloTerreno()
+        layer.setStyle(estiloUnico)
+
+        const area = (L as any).GeometryUtil?.geodesicArea(nuevosLatlngs) ?? 0
+        const areaFormateada = area > 10000
+            ? `${(area / 10000).toFixed(2)} ha`
+            : `${area.toFixed(2)} m²`
+
+        terrenosLayer.addLayer(layer)
+        console.log('GeoJSON terreno:', JSON.stringify(layer.toGeoJSON()))
+
+        layer.bindPopup(`
+            <div style="min-width:150px">
+                <p style="font-weight:bold;margin-bottom:4px">Nuevo Terreno</p>
+                <p><b>Área:</b> ${areaFormateada}</p>
+                <p style="color:#6b7280;font-size:12px">Pendiente de registrar</p>
+            </div>
+        `).openPopup()
     })
-
-    if (intersecta) {
-        mapa!.closePopup()
-        // Muestra advertencia temporal
-        const advertencia = L.popup()
-            .setLatLng(layer.getBounds().getCenter())
-            .setContent(`
-                <div style="color:#dc2626;font-weight:bold;text-align:center">
-                    ⚠️ El terreno se superpone<br>con uno ya existente
-                </div>
-            `)
-            .openOn(mapa!)
-
-        setTimeout(() => mapa!.closePopup(), 3000)
-        return // No agrega el terreno
-    }
-
-    // Asigna color único al terreno
-    const estiloUnico = getEstiloTerreno()
-    layer.setStyle(estiloUnico)
-
-    const latlngs = layer.getLatLngs()[0]
-    const area = (L as any).GeometryUtil?.geodesicArea(latlngs) ?? 0
-    const areaFormateada = area > 10000
-        ? `${(area / 10000).toFixed(2)} ha`
-        : `${area.toFixed(2)} m²`
-
-    terrenosLayer.addLayer(layer)
-    console.log('GeoJSON terreno:', JSON.stringify(layer.toGeoJSON()))
-
-    layer.bindPopup(`
-        <div style="min-width:150px">
-            <p style="font-weight:bold;margin-bottom:4px">Nuevo Terreno</p>
-            <p><b>Área:</b> ${areaFormateada}</p>
-            <p style="color:#6b7280;font-size:12px">Pendiente de registrar</p>
-        </div>
-    `).openPopup()
-})
 
     mapa.on((L as any).Draw.Event.EDITED, (e: any) => {
         console.log('Editado:', e.layers.toGeoJSON())
@@ -355,22 +378,45 @@ const iniciarModoAdmin = () => {
     })
 }
 
-
+// ─── LIFECYCLE ─────────────────────────────────────────
 onMounted(async () => {
-    // ← Expone L globalmente ANTES de cargar leaflet-draw
+    // Expone L globalmente para leaflet-draw
     ;(window as any).L = L
 
-    // ← Carga leaflet-draw dinámicamente (ya con L disponible)
+    // Carga leaflet-draw dinámicamente
     await cargarScript(
         'https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.js'
     )
 
     mapa = L.map('mapa-catastro').setView([17.2235, -96.8237], 14)
 
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '© OpenStreetMap contributors',
-        maxZoom: 19,
-    }).addTo(mapa)
+    // ─── CAPAS BASE ────────────────────────────────────
+    const capaOSM = L.tileLayer(
+        'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+        { attribution: '© OpenStreetMap contributors', maxZoom: 19 }
+    )
+
+    const capaSatelital = L.tileLayer(
+        'https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}',
+        { attribution: '© Google Maps', maxZoom: 21 }
+    )
+
+    const capaHibrida = L.tileLayer(
+        'https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}',
+        { attribution: '© Google Maps', maxZoom: 21 }
+    )
+
+    capaOSM.addTo(mapa)
+
+    L.control.layers(
+        {
+            '🗺️ Mapa': capaOSM,
+            '🛰️ Satélite': capaSatelital,
+            '🛰️ Híbrido': capaHibrida,
+        },
+        {},
+        { position: 'topleft', collapsed: false }
+    ).addTo(mapa)
 
     try {
         const response = await fetch('/geojson/Mapa_Completo.geojson')
@@ -381,59 +427,38 @@ onMounted(async () => {
             onEachFeature: (feature, layer) => {
                 const popup = getPopup(feature)
                 if (popup) layer.bindPopup(popup)
+
+                // Extrae límite del municipio
+                if (feature.properties?.boundary === 'administrative') {
+                    const geom = feature.geometry
+                    if (geom.type === 'Polygon') {
+                        limiteMunicipio = geom.coordinates[0].map(
+                            ([lng, lat]: number[]) => L.latLng(lat, lng)
+                        )
+                    } else if (geom.type === 'MultiPolygon') {
+                        const poligonoMasGrande = geom.coordinates.reduce(
+                            (mayor: any, actual: any) =>
+                                actual[0].length > mayor[0].length ? actual : mayor
+                        )
+                        limiteMunicipio = poligonoMasGrande[0].map(
+                            ([lng, lat]: number[]) => L.latLng(lat, lng)
+                        )
+                    }
+                    console.log('✅ Límite del municipio cargado:', limiteMunicipio?.length, 'puntos')
+                }
             },
         }).addTo(mapa!)
 
         mapa!.fitBounds(capaGeojson.getBounds(), { padding: [30, 30] })
-
-
-        // Capa base OSM
-const capaOSM = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    attribution: '© OpenStreetMap contributors',
-    maxZoom: 19,
-})
-
-// Capa satelital (Google Satellite)
-const capaSatelital = L.tileLayer(
-    'https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}',
-    {
-        attribution: '© Google Maps',
-        maxZoom: 21,
-    }
-)
-
-// Capa híbrida (satelital + calles)
-const capaHibrida = L.tileLayer(
-    'https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}',
-    {
-        attribution: '© Google Maps',
-        maxZoom: 21,
-    }
-)
-
-// Agrega OSM por defecto
-capaOSM.addTo(mapa!)
-
-// Control para cambiar capas
-L.control.layers(
-    {
-        '🗺️ Mapa': capaOSM,
-        '🛰️ Satélite': capaSatelital,
-        '🛰️ Híbrido': capaHibrida,
-    },
-    {},
-    { position: 'topleft', collapsed: false }
-).addTo(mapa!)
 
         if (props.esAdmin) {
             iniciarModoAdmin()
         }
 
     } catch (error) {
-        console.error('Error:', error)
+        console.error('Error cargando GeoJSON:', error)
     }
 })
-
 
 onUnmounted(() => {
     if (mapa) {
@@ -445,14 +470,20 @@ onUnmounted(() => {
 
 <template>
     <div class="flex flex-col gap-2">
+
         <div
             v-if="esAdmin"
             class="rounded-lg bg-blue-50 px-4 py-2 text-sm text-blue-800 dark:bg-blue-900 dark:text-blue-200"
         >
-             <b>Modo Admin:</b> Usa el panel derecho para dibujar terrenos.
-            Click para colocar puntos, doble click o click en el primer punto para cerrar.
+            🖊️ <b>Modo Admin:</b> Usa el panel derecho para dibujar terrenos.
+            Click para colocar puntos, click en el primer punto para cerrar.
         </div>
 
-        <div id="mapa-catastro" class="w-full rounded-xl" style="height: 550px; z-index: 0;" />
+        <div
+            id="mapa-catastro"
+            class="w-full rounded-xl"
+            style="height: 550px; z-index: 0;"
+        />
+
     </div>
 </template>
