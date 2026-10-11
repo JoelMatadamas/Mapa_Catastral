@@ -11,7 +11,7 @@ return new class extends Migration
      */
     public function up(): void
 {
-    Schema::create('historial_predial', function (Blueprint $table) {
+    Schema::create('historial_predials', function (Blueprint $table) {
         $table->id();
         $table->foreignId('terreno_id')
               ->constrained('terrenos')
@@ -41,6 +41,6 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::dropIfExists('historial_predial');
+        Schema::dropIfExists('historial_predials');
     }
 };
